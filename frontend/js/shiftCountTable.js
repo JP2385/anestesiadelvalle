@@ -1,3 +1,11 @@
+import { SHIFT_COUNT_OFFSETS } from './shiftAssignmentsMonthly.js';
+
+export function formatShiftCountWithOffset(count, username, category) {
+    const formattedCount = category !== 'saturday' && count % 1 !== 0 ? count.toFixed(1) : count.toFixed(0);
+    const offset = SHIFT_COUNT_OFFSETS[username]?.[category];
+    return offset ? `${formattedCount} (+${offset})` : formattedCount;
+}
+
 export async function calculateAccumulatedShiftCounts(selectedYear, selectedMonth) {
     const apiUrl = window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin;
     try {
@@ -93,17 +101,16 @@ export async function updateShiftCountsTableWithAccumulated(weekCounts, weekendC
         const newAccumulatedWeek = adjustedPreviousWeek + adjustedWeekCount;
         const newAccumulatedWeekend = adjustedPreviousWeekend + adjustedWeekendCount;
         const newAccumulatedSaturday = previousAccumulated.saturday + saturdayCount;
-
         const accumulatedWeekCell = document.createElement('td');
-        accumulatedWeekCell.textContent = newAccumulatedWeek % 1 !== 0 ? newAccumulatedWeek.toFixed(1) : newAccumulatedWeek.toFixed(0);
+        accumulatedWeekCell.textContent = formatShiftCountWithOffset(newAccumulatedWeek, username, 'week');
         row.appendChild(accumulatedWeekCell);
 
         const accumulatedWeekendCell = document.createElement('td');
-        accumulatedWeekendCell.textContent = newAccumulatedWeekend % 1 !== 0 ? newAccumulatedWeekend.toFixed(1) : newAccumulatedWeekend.toFixed(0);
+        accumulatedWeekendCell.textContent = formatShiftCountWithOffset(newAccumulatedWeekend, username, 'weekend');
         row.appendChild(accumulatedWeekendCell);
 
         const accumulatedSaturdayCell = document.createElement('td');
-        accumulatedSaturdayCell.textContent = newAccumulatedSaturday.toFixed(0);
+        accumulatedSaturdayCell.textContent = formatShiftCountWithOffset(newAccumulatedSaturday, username, 'saturday');
         row.appendChild(accumulatedSaturdayCell);
 
         shiftCountsBody.appendChild(row);

@@ -1,3 +1,5 @@
+import { formatShiftCountWithOffset } from './shiftCountTable.js';
+
 document.addEventListener('DOMContentLoaded', async () => {
     const apiUrl = window.location.hostname === 'localhost'
         ? 'http://localhost:3000'
@@ -30,15 +32,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 row.appendChild(userCell);
 
                 const weekCell = document.createElement('td');
-                weekCell.textContent = counts.week % 1 !== 0 ? counts.week.toFixed(1) : counts.week.toFixed(0);
+                weekCell.textContent = formatShiftCountWithOffset(counts.week, username, 'week');
                 row.appendChild(weekCell);
 
                 const weekendCell = document.createElement('td');
-                weekendCell.textContent = counts.weekend % 1 !== 0 ? counts.weekend.toFixed(1) : counts.weekend.toFixed(0);
+                weekendCell.textContent = formatShiftCountWithOffset(counts.weekend, username, 'weekend');
                 row.appendChild(weekendCell);
 
                 const saturdayCell = document.createElement('td');
-                saturdayCell.textContent = counts.saturday.toFixed(0);
+                saturdayCell.textContent = formatShiftCountWithOffset(counts.saturday, username, 'saturday');
                 row.appendChild(saturdayCell);
 
                 tableBody.appendChild(row);

@@ -10,10 +10,11 @@ function shuffleArray(array) {
     return shuffled;
 }
 
-// Offset para nuevos integrantes: los nivela al promedio del equipo para evitar sobre-asignación
-const NEW_MEMBER_OFFSETS = {
-    rriso: { week: 54, weekend: 24, saturday: 4 },
-    jbo:   { week: 55, weekend: 10, saturday: 3 }
+// Compensaciones usadas para equilibrar la asignación automática
+export const SHIFT_COUNT_OFFSETS = {
+    rriso: { week: 65, weekend: 42, saturday: 5 },
+    jbo:   { week: 66, weekend: 28, saturday: 4 },
+    lharriague: { week: 13, weekend: 10, saturday: 2 }
 };
 
 export function assignIm(rows, selects, isLharriagueAssignedToday, isMquirogaAssignedToday, assignedFnUser, assignedImUser, isWeekend, accumulatedCounts) {
@@ -29,8 +30,8 @@ export function assignIm(rows, selects, isLharriagueAssignedToday, isMquirogaAss
             const accumulated = isWeekend ? accumulatedCounts[username].weekend : accumulatedCounts[username].week;
             userShiftCounts[username] += accumulated;
         }
-        if (NEW_MEMBER_OFFSETS[username]) {
-            userShiftCounts[username] += isWeekend ? NEW_MEMBER_OFFSETS[username].weekend : NEW_MEMBER_OFFSETS[username].week;
+        if (SHIFT_COUNT_OFFSETS[username]) {
+            userShiftCounts[username] += isWeekend ? SHIFT_COUNT_OFFSETS[username].weekend : SHIFT_COUNT_OFFSETS[username].week;
         }
     });
 
@@ -71,8 +72,8 @@ export function assignFn(rows, selects, isLharriagueAssignedToday, isMquirogaAss
             const accumulated = isWeekend ? accumulatedCounts[username].weekend : accumulatedCounts[username].week;
             userShiftCounts[username] += accumulated;
         }
-        if (NEW_MEMBER_OFFSETS[username]) {
-            userShiftCounts[username] += isWeekend ? NEW_MEMBER_OFFSETS[username].weekend : NEW_MEMBER_OFFSETS[username].week;
+        if (SHIFT_COUNT_OFFSETS[username]) {
+            userShiftCounts[username] += isWeekend ? SHIFT_COUNT_OFFSETS[username].weekend : SHIFT_COUNT_OFFSETS[username].week;
         }
     });
 
@@ -131,8 +132,8 @@ export function assignTr(rows, selects, isLharriagueAssignedToday, isMquirogaAss
             const accumulated = isWeekend ? accumulatedCounts[username].weekend : accumulatedCounts[username].week;
             userShiftCounts[username] += accumulated;
         }
-        if (NEW_MEMBER_OFFSETS[username]) {
-            userShiftCounts[username] += isWeekend ? NEW_MEMBER_OFFSETS[username].weekend : NEW_MEMBER_OFFSETS[username].week;
+        if (SHIFT_COUNT_OFFSETS[username]) {
+            userShiftCounts[username] += isWeekend ? SHIFT_COUNT_OFFSETS[username].weekend : SHIFT_COUNT_OFFSETS[username].week;
         }
     });
 
@@ -192,8 +193,8 @@ export function assignSaturdayP1(users, accumulatedCounts) {
                 if (accumulatedCounts[username]) {
                     userShiftCounts[username] += accumulatedCounts[username].saturday || 0;
                 }
-                if (NEW_MEMBER_OFFSETS[username]) {
-                    userShiftCounts[username] += NEW_MEMBER_OFFSETS[username].saturday || 0;
+                if (SHIFT_COUNT_OFFSETS[username]) {
+                    userShiftCounts[username] += SHIFT_COUNT_OFFSETS[username].saturday || 0;
                 }
             });
 
@@ -274,8 +275,8 @@ export function assignSaturdayP2(users, accumulatedCounts) {
                     if (accumulatedCounts[username]) {
                         userShiftCounts[username] += accumulatedCounts[username].saturday || 0;
                     }
-                    if (NEW_MEMBER_OFFSETS[username]) {
-                        userShiftCounts[username] += NEW_MEMBER_OFFSETS[username].saturday || 0;
+                    if (SHIFT_COUNT_OFFSETS[username]) {
+                        userShiftCounts[username] += SHIFT_COUNT_OFFSETS[username].saturday || 0;
                     }
                 });
 
