@@ -1,0 +1,53 @@
+.scheme-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.scheme-controls button {
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.scheme-controls button:disabled {
+    cursor: wait;
+}
+
+#scheme-editor-table {
+    min-width: 800px;
+    margin-bottom: 20px;
+}
+
+#scheme-editor-table select {
+    width: 100%;
+    padding: 4px;
+}
+
+#scheme-status {
+    white-space: pre-line;
+}
+
+#scheme-editor-table select.option-morning,
+#scheme-editor-table option.option-morning {
+    background-color: rgb(144, 202, 238);
+}
+
+#scheme-editor-table select.option-afternoon,
+#scheme-editor-table option.option-afternoon {
+    background-color: rgb(90, 185, 90);
+}
+
+#scheme-editor-table select.option-morning-afternoon,
+#scheme-editor-table option.option-morning-afternoon {
+    background-color: rgb(190, 160, 220);
+}
+
+#scheme-editor-table select.option-long,
+#scheme-editor-table option.option-long {
+    background-color: rgb(255, 248, 155);
+}
+
+#scheme-editor-table select.option-no-work,
+#scheme-editor-table option.option-no-work {
+    background-color: rgb(225, 225, 225);
+}

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="css/header.css">
     <link rel="stylesheet" href="css/spinner.css">
     <link rel="stylesheet" href="css/media.css">
+    <link rel="stylesheet" href="css/work-schemes.css">
     <script type="module" src="js/workSchemesWeek.js"></script>
 </head>
 <body>
@@ -22,6 +23,30 @@
     </header>
     <main>
     <div class="summary-container" id="summary-container">
+    <div class="scheme-controls">
+        <button type="button" id="edit-schemes" hidden>Editar esquemas</button>
+        <button type="button" id="save-schemes" hidden>Guardar cambios</button>
+        <button type="button" id="cancel-schemes" hidden>Cancelar</button>
+    </div>
+    <p id="scheme-status" role="status" aria-live="polite"></p>
+    <section id="scheme-editor" hidden>
+        <h2>Editar esquemas semanales</h2>
+        <p>Seleccioná el esquema de cada usuario y día. Las tablas se actualizan antes de guardar. Los cambios guardados modifican el esquema semanal del usuario.</p>
+        <p>Montes Esposito no aparece en la primera tabla, pero sí se incluye en el conteo por provincia.</p>
+        <table id="scheme-editor-table">
+            <thead>
+                <tr>
+                    <th class="work-site">Usuario</th>
+                    <th>Lunes</th>
+                    <th>Martes</th>
+                    <th>Miércoles</th>
+                    <th>Jueves</th>
+                    <th>Viernes</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </section>
     <table id="work-schedule-table" border="1" class="summary-table">
         <thead>
             <tr>

@@ -1,10 +1,146 @@
-// Importar la función fetchUsers
-import { fetchUsers } from './shiftScheduleUtils.js';
+import { fetchUserPermissions, isAdmin } from './authUtils.js';
 
 // URL de la API: cambiará según el entorno
 const apiUrl = window.location.hostname === 'localhost' 
     ? 'http://localhost:3000' 
     : window.location.origin;
+
+const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+const dayLabels = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes'];
+const schemeOptions = ['Mañana', 'Tarde', 'Mañana y Tarde', 'Variable', 'No trabaja'];
+const schemeClassByValue = {
+    'Mañana': 'option-morning',
+    'Tarde': 'option-afternoon',
+    'Mañana y Tarde': 'option-morning-afternoon',
+    'Variable': 'option-long',
+    'No trabaja': 'option-no-work'
+};
+const schemeClasses = Object.values(schemeClassByValue);
+let users = [];
+let savedSchedules = new Map();
+let editing = false;
+let saving = false;
+
+function applySchemeColor(element, scheme) {
+    element.classList.remove(...schemeClasses);
+    const schemeClass = schemeClassByValue[scheme];
+    if (schemeClass) element.classList.add(schemeClass);
+}
+
+function renderTables() {
+    document.querySelector('#work-schedule-table tbody').replaceChildren();
+    document.querySelector('#province-schedule-table tbody').replaceChildren();
+    populateTable(users);
+    populateProvinceTable(users);
+}
+
+function getChanges(user) {
+    const saved = savedSchedules.get(user._id);
+    return days.filter(day => user.workSchedule[day] !== saved[day]);
+}
+
+function renderEditor() {
+    const tableBody = document.querySelector('#scheme-editor-table tbody');
+    tableBody.replaceChildren();
+    users.forEach(user => {
+        const row = document.createElement('tr');
+        const name = document.createElement('td');
+        name.textContent = user.username;
+        name.classList.add('work-site');
+        row.appendChild(name);
+
+        days.forEach((day, index) => {
+            const cell = document.createElement('td');
+            const select = document.createElement('select');
+            select.setAttribute('aria-label', `${user.username}, ${dayLabels[index]}`);
+            const current = user.workSchedule[day];
+            if (!schemeOptions.includes(current)) {
+                const option = document.createElement('option');
+                option.value = current ?? '';
+                option.textContent = current || 'Sin esquema';
+                option.disabled = true;
+                select.appendChild(option);
+            }
+            schemeOptions.forEach(scheme => {
+                const option = document.createElement('option');
+                option.value = scheme;
+                option.textContent = scheme;
+                applySchemeColor(option, scheme);
+                select.appendChild(option);
+            });
+            select.value = current ?? '';
+            applySchemeColor(select, select.value);
+            select.addEventListener('change', () => {
+                applySchemeColor(select, select.value);
+                user.workSchedule[day] = select.value;
+                renderTables();
+                updateControls();
+            });
+            cell.appendChild(select);
+            row.appendChild(cell);
+        });
+        tableBody.appendChild(row);
+    });
+}
+
+function updateControls() {
+    const changed = users.some(user => getChanges(user).length > 0);
+    document.querySelector('#edit-schemes').hidden = editing;
+    document.querySelector('#save-schemes').hidden = !editing;
+    document.querySelector('#cancel-schemes').hidden = !editing;
+    document.querySelector('#scheme-editor').hidden = !editing;
+    document.querySelector('#save-schemes').disabled = saving || !changed;
+    document.querySelector('#cancel-schemes').disabled = saving;
+    document.querySelectorAll('#scheme-editor-table select').forEach(select => {
+        select.disabled = saving;
+    });
+}
+
+async function saveChanges() {
+    saving = true;
+    updateControls();
+    const status = document.querySelector('#scheme-status');
+    status.textContent = 'Guardando cambios...';
+    const failures = [];
+
+    for (const user of users) {
+        const changedDays = getChanges(user);
+        if (!changedDays.length) continue;
+
+        const updates = {};
+        changedDays.forEach(day => {
+            updates[`workSchedule.${day}`] = user.workSchedule[day];
+        });
+        try {
+            const response = await fetch(`${apiUrl}/auth/user/${encodeURIComponent(user._id)}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + (localStorage.getItem('token') || sessionStorage.getItem('token'))
+                },
+                body: JSON.stringify(updates)
+            });
+            if (!response.ok) {
+                throw new Error(`Error del servidor (${response.status})`);
+            }
+            const saved = savedSchedules.get(user._id);
+            changedDays.forEach(day => {
+                saved[day] = user.workSchedule[day];
+            });
+        } catch (error) {
+            failures.push(`${user.username}: ${error.message}`);
+        }
+    }
+
+    saving = false;
+    if (failures.length) {
+        status.textContent = `No se pudieron guardar algunos usuarios. Los demás cambios ya se guardaron; podés reintentar los pendientes:\n${failures.join('\n')}`;
+    } else {
+        editing = false;
+        status.textContent = 'Esquemas guardados correctamente.';
+    }
+    updateControls();
+}
 
 // Función para agrupar usuarios por esquema y días
 function groupUsersByDay(users) {
@@ -183,11 +319,56 @@ function populateProvinceTable(users) {
     }
 }
 
-// Ejecutar la lógica al cargar la página
-window.addEventListener('DOMContentLoaded', () => {
-    fetchUsers(apiUrl, (users) => {
-        populateTable(users);
-        populateProvinceTable(users);
+window.addEventListener('DOMContentLoaded', async () => {
+    const status = document.querySelector('#scheme-status');
+    try {
+        const [response, permissions] = await Promise.all([
+            fetch(`${apiUrl}/auth/users`, {
+                headers: {
+                    'Authorization': 'Bearer ' + (localStorage.getItem('token') || sessionStorage.getItem('token'))
+                }
+            }),
+            fetchUserPermissions()
+        ]);
+        if (!response.ok) throw new Error(`Error del servidor (${response.status})`);
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error('La respuesta de usuarios no es válida');
+        users = data.map(user => ({ ...user, workSchedule: { ...user.workSchedule } }));
+        savedSchedules = new Map(users.map(user => [user._id, { ...user.workSchedule }]));
+        renderTables();
+
+        if (!permissions) {
+            status.textContent = 'No se pudieron cargar los permisos de edición.';
+        } else if (isAdmin()) {
+            document.querySelector('#edit-schemes').hidden = false;
+        }
+    } catch (error) {
+        status.textContent = `No se pudieron cargar los esquemas: ${error.message}`;
+        return;
+    }
+
+    document.querySelector('#edit-schemes').addEventListener('click', () => {
+        editing = true;
+        status.textContent = '';
+        renderEditor();
+        updateControls();
     });
 
+    document.querySelector('#cancel-schemes').addEventListener('click', () => {
+        users.forEach(user => {
+            user.workSchedule = { ...savedSchedules.get(user._id) };
+        });
+        editing = false;
+        status.textContent = 'Cambios pendientes descartados.';
+        renderTables();
+        updateControls();
+    });
+
+    document.querySelector('#save-schemes').addEventListener('click', saveChanges);
+    window.addEventListener('beforeunload', event => {
+        if (editing && users.some(user => getChanges(user).length > 0)) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    });
 });

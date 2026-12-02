@@ -325,10 +325,23 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = id => allUsers.find(u => u._id === id);
             const nombre = id => datos(id)?.username || id;
 
+            // 📌 La pareja de quien entra tiene que caber en los cupos que
+            // queden; si no, el feriado terminaría con una persona de más. Sin
+            // pareja (o si ya está asignada) no hay nada que reservar.
+            const parejaCabe = (id, cuposRestantes) => {
+                const parejaDe = pairings[nombre(id)];
+                if (!parejaDe) return true;
+
+                const pareja = allUsers.find(u => u.username === parejaDe);
+                if (!pareja || assignedUsers.has(pareja._id) || !candidatos.includes(pareja._id)) return true;
+
+                return cuposRestantes.some(c => c.cumple(pareja));
+            };
+
             // 📌 Elige al candidato que cumple el cupo con menos feriados
             // acumulados. El desempate es al azar para que dos personas con el
             // mismo conteo no queden siempre en el mismo orden.
-            const elegirPara = cupo => {
+            const elegirPara = (cupo, cuposRestantes = []) => {
                 const maxAssignments = Math.max(...Object.values(userCounters), 0);
                 const aptos = candidatos
                     .filter(id => !assignedUsers.has(id) && cupo.cumple(datos(id)));
@@ -339,8 +352,27 @@ document.addEventListener("DOMContentLoaded", () => {
                 const pool = porDebajo.length > 0 ? porDebajo : aptos;
                 if (pool.length === 0) return null;
 
-                const minimo = Math.min(...pool.map(id => userCounters[id] ?? 0));
-                const empatados = pool.filter(id => (userCounters[id] ?? 0) === minimo);
+                // Si alguien emparejado puede ocupar este cupo y su pareja cabe
+                // en los que quedan, se lo prefiere: la pareja entra completa
+                // sin desbordar la dotación. Dejarlo para después suele ser su
+                // única chance —el otro cupo no le sirve— y termina sumándose
+                // como persona extra.
+                const emparejados = pool.filter(id =>
+                    pairings[nombre(id)] && parejaCabe(id, cuposRestantes));
+                if (emparejados.length > 0) {
+                    const minPareja = Math.min(...emparejados.map(id => userCounters[id] ?? 0));
+                    const candidatosPareja = emparejados.filter(id => (userCounters[id] ?? 0) === minPareja);
+                    return candidatosPareja[Math.floor(Math.random() * candidatosPareja.length)];
+                }
+
+                // Si no, se evita a quien desborde la dotación arrastrando a su
+                // pareja. Si sólo quedan candidatos de ese tipo, igual se elige:
+                // la pareja se suma después y el feriado va con una persona más.
+                const sinDesbordar = pool.filter(id => parejaCabe(id, cuposRestantes));
+                const finalistas = sinDesbordar.length > 0 ? sinDesbordar : pool;
+
+                const minimo = Math.min(...finalistas.map(id => userCounters[id] ?? 0));
+                const empatados = finalistas.filter(id => (userCounters[id] ?? 0) === minimo);
                 return empatados[Math.floor(Math.random() * empatados.length)];
             };
 
@@ -358,18 +390,38 @@ document.addEventListener("DOMContentLoaded", () => {
                 candidatos.filter(id => b.cumple(datos(id))).length
             );
 
-            cuposOrdenados.forEach(cupo => {
-                const elegido = elegirPara(cupo);
-                if (elegido) {
-                    asignar(elegido);
-                } else {
-                    faltantes.push(`${holidayName}: falta ${cupo.tipo === "rn-cardio" ? "un rionegrino que haga cardio" : "un neuquino"}`);
-                }
-            });
+            const pendientes = [...cuposOrdenados];
+            while (pendientes.length > 0) {
+                const cupo = pendientes.shift();
+                const elegido = elegirPara(cupo, pendientes);
 
-            // 📌 Paso 2: Si alguno de los asignados tiene pareja, sumarla en un
-            // puesto extra. La pareja se agrega además de los cupos, no en
-            // lugar de ellos, para no descubrir una provincia.
+                if (!elegido) {
+                    faltantes.push(`${holidayName}: falta ${cupo.tipo === "rn-cardio" ? "un rionegrino que haga cardio" : "un neuquino"}`);
+                    continue;
+                }
+                asignar(elegido);
+
+                // Si el elegido tiene pareja, se la mete de una en alguno de los
+                // cupos que quedan por cubrir. Entrar ocupando un cupo —en vez de
+                // sumarse al final como persona extra— mantiene la dotación
+                // prevista para el feriado.
+                const parejaDe = pairings[nombre(elegido)];
+                if (!parejaDe) continue;
+
+                const pareja = allUsers.find(u => u.username === parejaDe);
+                if (!pareja || assignedUsers.has(pareja._id) || !candidatos.includes(pareja._id)) continue;
+
+                const cupoParaPareja = pendientes.findIndex(c => c.cumple(pareja));
+                if (cupoParaPareja !== -1) {
+                    pendientes.splice(cupoParaPareja, 1);
+                    asignar(pareja._id);
+                }
+            }
+
+            // 📌 Paso 2: Red de seguridad. Normalmente la pareja ya entró
+            // ocupando un cupo (ver elegirPara), pero si no cumple ninguno
+            // —p. ej. dos rionegrinos cuando sólo quedaba cupo de Neuquén— se
+            // suma igual como persona extra para no separarla.
             Array.from(assignedUsers).forEach(id => {
                 const parejaDe = pairings[nombre(id)];
                 if (!parejaDe) return;
