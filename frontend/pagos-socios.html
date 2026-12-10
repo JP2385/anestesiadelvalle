@@ -110,6 +110,18 @@
             </div>
             <div id="detail-pago-completado-bar" class="pago-completado-bar" style="display:none;"></div>
 
+            <div id="gasto-grupal-bar" class="pago-masivo-bar" style="display:none;">
+                <strong>Gasto grupal:</strong>
+                <small style="flex-basis:100%; color:#555;">Recordatorio — gastos a repartir entre los socios: Contador · Sueldo Pelu · Honorarios Roberto y Graciela · Materiales.</small>
+                <input type="text" id="gasto-grupal-concepto" placeholder="Concepto (ej: materiales, cheques)">
+                <input type="number" id="gasto-grupal-monto" min="0" step="0.01" placeholder="Monto total">
+                <select id="gasto-grupal-criterio">
+                    <option value="proporcional">Proporcional a la participación en el período</option>
+                    <option value="iguales">Partes iguales</option>
+                </select>
+                <button type="button" id="btn-repartir-gasto" class="liq-add-btn">Repartir entre socios</button>
+            </div>
+
             <div class="liq-table-wrapper">
                 <table class="liq-inner-table" id="socios-table">
                     <thead>

@@ -273,7 +273,65 @@ document.addEventListener('DOMContentLoaded', function () {
         newBtn.addEventListener('click', () => registrarPagoMasivo(pagoId));
     }
 
+    // ── Gasto grupal: se reparte como una deducción individual a cada socio pendiente ──
+    function setupGastoGrupal(socios) {
+        const bar = document.getElementById('gasto-grupal-bar');
+        bar.style.display = socios.some(s => !s.pagado) ? 'flex' : 'none';
+
+        const btn = document.getElementById('btn-repartir-gasto');
+        const newBtn = btn.cloneNode(true); // limpia listeners previos
+        btn.replaceWith(newBtn);
+        newBtn.addEventListener('click', repartirGastoGrupal);
+    }
+
+    function repartirGastoGrupal() {
+        const concepto = document.getElementById('gasto-grupal-concepto').value.trim();
+        const total = parseFloat(document.getElementById('gasto-grupal-monto').value) || 0;
+        const criterio = document.getElementById('gasto-grupal-criterio').value;
+
+        if (!concepto || total <= 0) {
+            toast.error('Ingresá concepto y un monto mayor a 0');
+            return;
+        }
+
+        const pendientes = Array.from(document.querySelectorAll('#detail-socios-body tr[data-socio-row]'))
+            .filter(row => row.querySelector('.socio-deuda-input'));
+        if (!pendientes.length) {
+            toast.error('No hay socios pendientes de pago');
+            return;
+        }
+
+        // Pesos: parte societaria del período (independiente de lo ya ingresado en cuenta) o 1 para partes iguales
+        let pesos = pendientes.map(row => criterio === 'iguales' ? 1 : Math.max(0, parseFloat(row.dataset.parteSocietaria) || 0));
+        if (pesos.reduce((a, b) => a + b, 0) <= 0) pesos = pendientes.map(() => 1);
+        const sumaPesos = pesos.reduce((a, b) => a + b, 0);
+
+        const centavosTotal = Math.round(total * 100);
+        const partes = pesos.map(p => Math.floor(centavosTotal * p / sumaPesos));
+        let resto = centavosTotal - partes.reduce((a, b) => a + b, 0);
+        for (let i = 0; resto > 0; i = (i + 1) % partes.length, resto--) {
+            if (pesos[i] > 0) partes[i]++; else resto++; // el redondeo solo recae en quienes participan
+        }
+
+        pendientes.forEach((row, i) => {
+            if (!partes[i]) return;
+            const detalleRow = row.nextElementSibling;
+            addDedRow(detalleRow, 'deduccion');
+            const dedRows = detalleRow.querySelectorAll('.deducciones-container .ded-row');
+            const nueva = dedRows[dedRows.length - 1];
+            nueva.querySelector('.ded-concepto').value = concepto;
+            nueva.querySelector('.ded-monto').value = (partes[i] / 100).toFixed(2);
+            detalleRow.style.display = 'table-row';
+            recalcularPagoNeto(row, detalleRow);
+        });
+
+        document.getElementById('gasto-grupal-concepto').value = '';
+        document.getElementById('gasto-grupal-monto').value = '';
+        toast.success('Gasto repartido. Revisá y guardá los cambios.');
+    }
+
     function renderSociosDetail(pagoId, socios) {
+        setupGastoGrupal(socios);
         const tbody = document.getElementById('detail-socios-body');
         const sociosOrdenados = [...socios].sort((a, b) =>
             (userRealNames[a.username] || a.username).localeCompare(userRealNames[b.username] || b.username, 'es')
@@ -331,7 +389,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const tieneConceptos = (s.aportes?.length || 0) + (s.deducciones?.length || 0) > 0;
 
         const filaPrincipal = `
-            <tr class="socio-row ${s.pagado ? 'pagado' : ''}" data-socio-row="${s.userId}" data-saldo-acumulado="${s.saldoAcumulado}">
+            <tr class="socio-row ${s.pagado ? 'pagado' : ''}" data-socio-row="${s.userId}" data-saldo-acumulado="${s.saldoAcumulado}" data-parte-societaria="${s.parteSocietaria || 0}">
                 <td><button type="button" class="expand-toggle">${tieneConceptos ? '▾' : '▸'}</button></td>
                 <td>${userRealNames[s.username] || s.username}</td>
                 <td>${formatMoney(s.saldoAcumulado)}</td>

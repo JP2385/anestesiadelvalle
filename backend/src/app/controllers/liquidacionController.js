@@ -29,7 +29,7 @@ function getPeriodForDate(periods, date) {
 //
 // VIGENTE: el que se aplica a las liquidaciones nuevas. Para cambiarlo, basta
 // con tocar este número: las liquidaciones ya guardadas conservan el suyo.
-const PORCENTAJE_RESERVA_GANANCIAS = 0.32;
+const PORCENTAJE_RESERVA_GANANCIAS = 0.34;
 
 // HISTÓRICO: el que corresponde a las liquidaciones guardadas ANTES de que
 // existiera el campo porcentajeReserva. No cambiar — es el que se usó para
@@ -43,6 +43,12 @@ function getPorcentajeReserva(liquidacion) {
     return Number.isFinite(guardado) && guardado > 0
         ? guardado
         : PORCENTAJE_RESERVA_GANANCIAS_HISTORICO;
+}
+
+// Porcentaje de reserva elegido a mano (fracción, ej. 0.34); si no es válido, el vigente.
+function resolverPorcentajeReserva(valor) {
+    const n = Number(valor);
+    return Number.isFinite(n) && n > 0 && n < 1 ? n : PORCENTAJE_RESERVA_GANANCIAS;
 }
 
 // Algoritmo de distribución
@@ -247,7 +253,7 @@ exports.getLiquidacionById = async (req, res) => {
 // POST /liquidaciones — crear
 exports.createLiquidacion = async (req, res) => {
     try {
-        const { origen, fecha, anestesias, ingresos, deduccionesGrupales, deduccionesPersonales, reservaGanancias, dedPersonalesInternas } = req.body;
+        const { origen, fecha, anestesias, ingresos, deduccionesGrupales, deduccionesPersonales, reservaGanancias, porcentajeReserva, dedPersonalesInternas } = req.body;
 
         if (!origen || !fecha) {
             return res.status(400).json({ success: false, message: 'Origen y fecha son requeridos' });
@@ -261,9 +267,9 @@ exports.createLiquidacion = async (req, res) => {
             deduccionesGrupales: deduccionesGrupales || [],
             deduccionesPersonales: deduccionesPersonales || [],
             reservaGanancias: !!reservaGanancias,
-            // Se congela el porcentaje vigente: si la alícuota cambia más
-            // adelante, esta liquidación conserva el que se le aplicó.
-            porcentajeReserva: PORCENTAJE_RESERVA_GANANCIAS,
+            // Se congela el porcentaje elegido (o el vigente): si la alícuota
+            // cambia más adelante, esta liquidación conserva el que se le aplicó.
+            porcentajeReserva: resolverPorcentajeReserva(porcentajeReserva),
             dedPersonalesInternas: dedPersonalesInternas !== false,
             creadoPor: req.user._id
         });
@@ -278,11 +284,13 @@ exports.createLiquidacion = async (req, res) => {
 // PUT /liquidaciones/:id — editar
 exports.updateLiquidacion = async (req, res) => {
     try {
-        const { origen, fecha, anestesias, ingresos, deduccionesGrupales, deduccionesPersonales, reservaGanancias, dedPersonalesInternas } = req.body;
+        const { origen, fecha, anestesias, ingresos, deduccionesGrupales, deduccionesPersonales, reservaGanancias, porcentajeReserva, dedPersonalesInternas } = req.body;
+        const cambios = { origen, fecha, anestesias, ingresos, deduccionesGrupales, deduccionesPersonales, reservaGanancias: !!reservaGanancias, dedPersonalesInternas: dedPersonalesInternas !== false };
+        if (porcentajeReserva !== undefined) cambios.porcentajeReserva = resolverPorcentajeReserva(porcentajeReserva);
 
         const liquidacion = await Liquidacion.findByIdAndUpdate(
             req.params.id,
-            { origen, fecha, anestesias, ingresos, deduccionesGrupales, deduccionesPersonales, reservaGanancias: !!reservaGanancias, dedPersonalesInternas: dedPersonalesInternas !== false },
+            cambios,
             { new: true, runValidators: true }
         );
 

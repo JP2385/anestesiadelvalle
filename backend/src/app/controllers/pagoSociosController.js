@@ -19,8 +19,9 @@ async function calcularSaldosAcumulados(liquidacionIds) {
     for (const liquidacion of liquidaciones) {
         const distribucion = calcularDistribucion(liquidacion.toObject(), groupPeriods);
         for (const s of distribucion.distribucion) {
-            if (!saldoPorSocio[s.userId]) saldoPorSocio[s.userId] = { saldo: 0, username: s.username };
+            if (!saldoPorSocio[s.userId]) saldoPorSocio[s.userId] = { saldo: 0, parteSocietaria: 0, username: s.username };
             saldoPorSocio[s.userId].saldo += s.saldo;
+            saldoPorSocio[s.userId].parteSocietaria += s.parteSocietaria;
         }
     }
 
@@ -110,6 +111,7 @@ exports.getPagoSociosById = async (req, res) => {
                 nombre: socio.userId.nombre || '',
                 apellido: socio.userId.apellido || '',
                 saldoAcumulado: Math.round(saldoAcumulado * 100) / 100,
+                parteSocietaria: Math.round((saldoPorSocio[uid]?.parteSocietaria || 0) * 100) / 100,
                 aportes: socio.aportes,
                 deducciones: socio.deducciones,
                 totalAportes,

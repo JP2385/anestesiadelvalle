@@ -18,6 +18,15 @@ document.addEventListener('DOMContentLoaded', function () {
     const liqOrigen = document.getElementById('liq-origen');
     const liqFecha = document.getElementById('liq-fecha');
     const liqReservaGanancias = document.getElementById('liq-reserva-ganancias');
+    const liqPorcentajeReserva = document.getElementById('liq-porcentaje-reserva');
+    const PORCENTAJE_RESERVA_DEFAULT = 34; // vigente para liquidaciones nuevas (en %)
+    const PORCENTAJE_RESERVA_HISTORICO = 29; // liquidaciones guardadas antes de existir el campo
+
+    // Fracción (0.34) a partir del input en %; inválido → vigente
+    const getPorcentajeReservaForm = () => {
+        const n = parseFloat(liqPorcentajeReserva.value);
+        return (n > 0 && n < 100 ? n : PORCENTAJE_RESERVA_DEFAULT) / 100;
+    };
     const reservaGananciasRow = document.getElementById('reserva-ganancias-row');
     const liqDedPersonalesInternas = document.getElementById('liq-ded-personales-internas');
     const anestesiasBody = document.getElementById('anestesias-body');
@@ -168,6 +177,7 @@ document.addEventListener('DOMContentLoaded', function () {
         dedPersonalesContainer.innerHTML = '';
         reservaGananciasRow.style.display = 'none';
         liqReservaGanancias.checked = false;
+        liqPorcentajeReserva.value = PORCENTAJE_RESERVA_DEFAULT;
         document.getElementById('form-distribucion-section').style.display = 'none';
         const importStatus = document.getElementById('import-status');
         importStatus.textContent = '';
@@ -320,6 +330,7 @@ document.addEventListener('DOMContentLoaded', function () {
             origen: liqOrigen.value,
             fecha: liqFecha.value,
             reservaGanancias: liqReservaGanancias.checked,
+            porcentajeReserva: getPorcentajeReservaForm(),
             dedPersonalesInternas: liqDedPersonalesInternas.checked,
             ingresos,
             anestesias,
@@ -550,6 +561,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const esRioNegro = liq.origen === 'Río Negro';
             reservaGananciasRow.style.display = esRioNegro ? 'block' : 'none';
             liqReservaGanancias.checked = !!liq.reservaGanancias;
+            liqPorcentajeReserva.value = liq.porcentajeReserva
+                ? +(liq.porcentajeReserva * 100).toFixed(2)
+                : PORCENTAJE_RESERVA_HISTORICO;
             liqDedPersonalesInternas.checked = liq.dedPersonalesInternas !== false;
 
             // Ingresos
@@ -773,11 +787,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ── Algoritmo de distribución local (replica el backend) ─────────────
-    // Porcentaje vigente para las liquidaciones NUEVAS, que es lo único que se
-    // calcula en vivo acá (el formulario). Debe coincidir con
-    // PORCENTAJE_RESERVA_GANANCIAS del backend. Las ya guardadas se muestran con
-    // el porcentaje que trae la distribución del backend, no con este.
-    const PORCENTAJE_RESERVA = 0.32;
+    // Porcentaje de reserva de la liquidación en el formulario (editable). Las ya
+    // guardadas se muestran con el porcentaje que trae la distribución del backend.
+    function getPorcentajeReserva() { return getPorcentajeReservaForm(); }
 
     function getPeriodForDateLocal(date) {
         let vigente = null;
@@ -808,7 +820,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const totalDeduccionesGrupales = deduccionesGrupales.reduce((s, d) => s + d.monto, 0);
         const montoBruto = anestesias.reduce((s, a) => s + a.montoFacturado, 0);
-        const montoReserva = reservaGanancias ? montoBruto * PORCENTAJE_RESERVA : 0;
+        const montoReserva = reservaGanancias ? montoBruto * getPorcentajeReserva() : 0;
 
         // Deducciones personales por userId
         const deduccionPorSocio = {};
@@ -1055,6 +1067,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     liqReservaGanancias.addEventListener('change', updateTotals);
+    liqPorcentajeReserva.addEventListener('input', updateTotals);
     liqDedPersonalesInternas.addEventListener('change', updateTotals);
 
     // ── Utils ─────────────────────────────────────────────────────────────
