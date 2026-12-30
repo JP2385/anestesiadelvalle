@@ -935,7 +935,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <td><input type="date" value="${data.fechaPractica ? data.fechaPractica.substring(0, 10) : ''}"></td>
             <td><input type="text" placeholder="Obra Social" value="${data.obraSocial || ''}"></td>
             <td><input type="text" placeholder="Lugar" value="${data.lugarPractica || ''}"></td>
-            <td><input type="number" min="0" step="0.01" placeholder="0.00" value="${data.montoFacturado || ''}"></td>
+            <td><input type="number" step="0.01" placeholder="0.00" value="${data.montoFacturado || ''}"></td>
             <td><input type="number" min="0" step="0.01" placeholder="0.00" value="${data.iva || ''}"></td>
             <td><button type="button" class="liq-remove-btn">✕</button></td>
         `;
@@ -1000,7 +1000,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 montoFacturado: parseFloat(inputs[4].value) || 0,
                 iva: parseFloat(inputs[5].value) || 0
             };
-        }).filter(a => a.fechaPractica && a.montoFacturado > 0);
+        }).filter(a => a.fechaPractica && a.montoFacturado !== 0);
     }
 
     function getDedGrupalesFromForm() {
