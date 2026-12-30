@@ -54,6 +54,21 @@
             <div id="historial-chart" class="chart-container">
                 <p class="liq-empty">Cargando...</p>
             </div>
+            <div class="liq-table-wrapper">
+                <table id="evolucion-table">
+                    <thead>
+                        <tr>
+                            <th>Mes</th>
+                            <th>Neuquén</th>
+                            <th>Río Negro</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="evolucion-body">
+                        <tr><td colspan="4" class="liq-empty">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <div class="abm-section">
@@ -89,6 +104,9 @@
         .chart-tooltip { position: absolute; z-index: 10; pointer-events: none; background: #222; color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.25); white-space: nowrap; }
 
         .liq-table-wrapper { overflow-x: auto; }
+        #evolucion-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        #evolucion-table th { background-color: #0056b3; color: white; padding: 10px 14px; text-align: left; }
+        #evolucion-table td { padding: 10px 14px; border-bottom: 1px solid #e9ecef; }
 
         .resumen-nota { margin: 10px 0 0; font-size: 12px; color: #888; }
 

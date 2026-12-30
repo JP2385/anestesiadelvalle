@@ -62,6 +62,20 @@ document.addEventListener('DOMContentLoaded', function () {
             { label: 'Neuquén', color: '#1a7a32', values: evolucionMensual.map(m => m.neuquen) },
             { label: 'Río Negro', color: '#c0392b', values: evolucionMensual.map(m => m.rioNegro) }
         ]);
+
+        const tbody = document.getElementById('evolucion-body');
+        if (!evolucionMensual.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="liq-empty">No hay datos para mostrar</td></tr>';
+            return;
+        }
+        tbody.innerHTML = evolucionMensual.map(m => `
+            <tr>
+                <td>${formatPeriodo(m.periodo)}</td>
+                <td>${formatMoney(m.neuquen)}</td>
+                <td>${formatMoney(m.rioNegro)}</td>
+                <td>${formatMoney(m.total)}</td>
+            </tr>
+        `).join('');
     }
 
     function formatPeriodo(periodo) {
