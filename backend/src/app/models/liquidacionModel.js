@@ -78,6 +78,10 @@ const prorrateoSchema = new mongoose.Schema({
 const liquidacionSchema = new mongoose.Schema({
     origen: { type: String, enum: ['Neuquén', 'Río Negro'], required: true },
     fecha: { type: Date, required: true },
+    // `nro` de saludng: en Río Negro puede haber varias liquidaciones con la
+    // misma fecha y es lo único que las distingue. Vacío en Neuquén, en las
+    // cargadas a mano y en las anteriores al campo.
+    nroLiquidacion: { type: String, default: '' },
     anestesias: { type: [anestesiaSchema], default: [] },
     ingresos: { type: [ingresoSchema], default: [] },
     deduccionesGrupales: { type: [deduccionGrupalSchema], default: [] },

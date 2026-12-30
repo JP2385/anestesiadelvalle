@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', function () {
             liquidacionesChecklist.innerHTML = liquidaciones.map(l => `
                 <div class="liq-checklist-row">
                     <input type="checkbox" value="${l._id}" ${idsSeleccionados.has(l._id) ? 'checked' : ''}>
-                    <span>${formatDate(l.fecha)} — ${l.origen} — ${formatMoney(l.montoTotalCobrado)} (${l.cantidadAnestesias} anestesias)</span>
+                    <span>${formatDate(l.fecha)} — ${l.origen}${l.nroLiquidacion ? ` N° ${l.nroLiquidacion}` : ''} — ${formatMoney(l.montoTotalCobrado)} (${l.cantidadAnestesias} anestesias)</span>
                 </div>
             `).join('');
         } catch {

@@ -195,12 +195,13 @@ exports.getAllLiquidaciones = async (req, res) => {
     try {
         const liquidaciones = await Liquidacion.find()
             .sort({ fecha: -1 })
-            .select('origen fecha ingresos anestesias creadoEn');
+            .select('origen fecha nroLiquidacion ingresos anestesias creadoEn');
 
         const resumen = liquidaciones.map(l => ({
             _id: l._id,
             origen: l.origen,
             fecha: l.fecha,
+            nroLiquidacion: l.nroLiquidacion,
             montoTotalCobrado: (l.ingresos || []).reduce((sum, i) => sum + i.monto, 0),
             cantidadAnestesias: l.anestesias.length,
             creadoEn: l.creadoEn
@@ -384,6 +385,7 @@ exports.downloadPlantilla = (req, res) => {
 
 exports.calcularDistribucion = calcularDistribucion;
 exports.getPeriodForDate = getPeriodForDate;
+exports.guardarDesdePayload = _guardarDesdePayload;
 
 // ═══════════════════════════════════════════════════════════════════════
 //  Generación automática (microservicio Python: scrapea saludng + evweb)
@@ -540,7 +542,53 @@ function _socioDeDeduccion(d, userMap, warnings) {
     return uid;
 }
 
-async function _guardarDesdePayload(p, userMap, creadoPor, groupPeriods) {
+const _totalIngresos = l => (l.ingresos || []).reduce((sum, i) => sum + i.monto, 0);
+const _pesos = n => n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Identidad de una liquidación: (origen, día de la fecha, nroLiquidacion).
+// `escritas` son los _id ya guardados en este mismo job: corresponden a otro
+// payload y no se pueden reutilizar.
+async function _buscarExistente(doc, escritas) {
+    const d0 = new Date(doc.fecha); d0.setUTCHours(0, 0, 0, 0);
+    const d1 = new Date(d0); d1.setUTCDate(d1.getUTCDate() + 1);
+    const delDia = await Liquidacion.find({ origen: doc.origen, fecha: { $gte: d0, $lt: d1 } });
+
+    // En Neuquén hay un solo payload por fecha y no trae número.
+    if (doc.origen !== 'Río Negro') return { existente: delDia[0] };
+
+    const dia = d0.toISOString().substring(0, 10);
+    const nro = doc.nroLiquidacion;
+    if (!nro) {
+        if (!delDia.length) return {};
+        return {
+            omitir: `NO SE GUARDÓ una liquidación de Río Negro del ${dia} por ` +
+                `${_pesos(_totalIngresos(doc))}: vino sin número y ya hay otra de esa ` +
+                `fecha (${delDia.map(l => _pesos(_totalIngresos(l))).join(' / ')}), así que ` +
+                `no se puede saber si es la misma. Si es otra, cargala a mano; si es ` +
+                `un reproceso, eliminá la anterior y volvé a generar.`
+        };
+    }
+
+    const mismoNro = delDia.find(l => l.nroLiquidacion === nro);
+    if (mismoNro) return { existente: mismoNro };
+
+    // Guardada sin número (anterior al campo, o a mano): se le asigna éste en
+    // vez de crear otra, que contaría la misma plata dos veces.
+    const sinNro = delDia.find(l => !l.nroLiquidacion && !escritas.has(String(l._id)));
+    if (!sinNro) return {};
+
+    const antes = _totalIngresos(sinNro);
+    const ahora = _totalIngresos(doc);
+    return {
+        existente: sinNro,
+        aviso: Math.abs(antes - ahora) < 0.005 ? null :
+            `La liquidación del ${dia} que estaba guardada sin número (${_pesos(antes)}) ` +
+            `se reemplazó por la N° ${nro} (${_pesos(ahora)}). Si estaba incluida en ` +
+            `un Pago a Socios, revisalo.`
+    };
+}
+
+async function _guardarDesdePayload(p, userMap, creadoPor, groupPeriods, escritas = new Set()) {
     if (!p || !p.origen || !p.fecha) throw new Error('payload sin origen/fecha');
 
     const ingresos = [];
@@ -653,6 +701,7 @@ async function _guardarDesdePayload(p, userMap, creadoPor, groupPeriods) {
     const doc = {
         origen: p.origen,
         fecha: new Date(p.fecha),
+        nroLiquidacion: String(p.meta?.nroLiquidacion ?? ''),
         anestesias, ingresos, deduccionesGrupales, deduccionesPersonales,
         reservaGanancias: !!p.reservaGanancias,
         porcentajeReserva: PORCENTAJE_RESERVA_GANANCIAS,
@@ -700,13 +749,14 @@ async function _guardarDesdePayload(p, userMap, creadoPor, groupPeriods) {
     const alertas = controlarProrrateo(doc, ventanas, usernamePorUid);
     if (alertas.length) warnings.push(...alertas.map(a => `⚠ ${a}`));
 
-    // upsert por (origen, día de la fecha)
-    const d0 = new Date(p.fecha);
-    const d1 = new Date(d0); d1.setUTCDate(d1.getUTCDate() + 1);
-    const existente = await Liquidacion.findOne({ origen: doc.origen, fecha: { $gte: d0, $lt: d1 } });
+    const { existente, omitir, aviso } = await _buscarExistente(doc, escritas);
+    if (aviso) warnings.push(aviso);
 
     let accion;
-    if (existente) {
+    if (omitir) {
+        warnings.push(omitir);
+        accion = 'omitida';
+    } else if (existente) {
         // Reprocesar un período no le cambia la alícuota de reserva: la que
         // tenía es la que se le aplicó al liquidar. Sólo se completa si la
         // liquidación es anterior al campo (null) y corresponde reserva.
@@ -718,13 +768,16 @@ async function _guardarDesdePayload(p, userMap, creadoPor, groupPeriods) {
         }
         Object.assign(existente, doc2);
         await existente.save();
+        escritas.add(String(existente._id));
         accion = 'actualizada';
     } else {
-        await new Liquidacion(doc).save();
+        const nueva = new Liquidacion(doc);
+        await nueva.save();
+        escritas.add(String(nueva._id));
         accion = 'creada';
     }
     return {
-        origen: doc.origen, fecha: p.fecha, accion,
+        origen: doc.origen, fecha: p.fecha, nroLiquidacion: doc.nroLiquidacion, accion,
         // doc.anestesias, no `anestesias`: el prorrateo pudo excluir algunas
         anestesias: doc.anestesias.length, ingresos: ingresos.length,
         anestesiasRecibidas: recibidas,
@@ -809,9 +862,10 @@ exports.estadoGeneracionAutomatica = async (req, res) => {
 
         const resumen = [];
         const errores = [];
+        const escritas = new Set();
         for (const payload of (job.resultado || [])) {
             try {
-                resumen.push(await _guardarDesdePayload(payload, userMap, req.user._id, groupPeriods));
+                resumen.push(await _guardarDesdePayload(payload, userMap, req.user._id, groupPeriods, escritas));
             } catch (e) {
                 errores.push(`${payload.origen} ${payload.fecha}: ${e.message}`);
             }

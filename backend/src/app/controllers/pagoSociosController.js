@@ -425,12 +425,13 @@ exports.getLiquidacionesDisponibles = async (req, res) => {
 
         const liquidaciones = await Liquidacion.find({ _id: { $nin: idsUsados } })
             .sort({ fecha: -1 })
-            .select('origen fecha ingresos anestesias');
+            .select('origen fecha nroLiquidacion ingresos anestesias');
 
         const resumen = liquidaciones.map(l => ({
             _id: l._id,
             origen: l.origen,
             fecha: l.fecha,
+            nroLiquidacion: l.nroLiquidacion,
             montoTotalCobrado: (l.ingresos || []).reduce((sum, i) => sum + i.monto, 0),
             cantidadAnestesias: l.anestesias.length
         }));

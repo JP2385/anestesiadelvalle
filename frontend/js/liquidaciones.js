@@ -245,7 +245,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (data.estado === 'guardado' || data.estado === 'guardado_con_errores') {
                 const lineas = [];
                 for (const x of (data.resumen || [])) {
-                    lineas.push(`• ${x.origen} ${x.fecha}: ${x.accion} (${x.anestesias} anestesias)`);
+                    const nro = x.nroLiquidacion ? ` N° ${x.nroLiquidacion}` : '';
+                    lineas.push(`• ${x.origen} ${x.fecha}${nro}: ${x.accion} (${x.anestesias} anestesias)`);
                     // El prorrateo mueve millones: tiene que verse en el log,
                     // no sólo quedar guardado en la liquidación.
                     for (const s of (x.prorrateo?.socios || [])) {
@@ -266,9 +267,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 genAutoLog.scrollTop = genAutoLog.scrollHeight;
                 const conErr = (data.errores || []).length;
-                toast[conErr ? 'warning' : 'success'](
-                    `Generación terminada: ${(data.resumen || []).length} liquidación(es)` +
-                    (conErr ? ` (${conErr} con error)` : '')
+                const omitidas = (data.resumen || []).filter(x => x.accion === 'omitida').length;
+                toast[conErr || omitidas ? 'warning' : 'success'](
+                    `Generación terminada: ${(data.resumen || []).length - omitidas} liquidación(es)` +
+                    (conErr ? ` (${conErr} con error)` : '') +
+                    (omitidas ? `. ATENCIÓN: ${omitidas} sin guardar, ver el detalle` : '')
                 );
                 btnGenAutoStart.disabled = false;
                 loadLiquidaciones();
@@ -397,7 +400,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const badgeClass = liq.origen === 'Neuquén' ? 'badge-neuquen' : 'badge-rionegro';
             tr.innerHTML = `
                 <td>${formatDate(liq.fecha)}</td>
-                <td><span class="${badgeClass}">${liq.origen}</span></td>
+                <td><span class="${badgeClass}">${liq.origen}</span>${liq.nroLiquidacion ? ` N° ${liq.nroLiquidacion}` : ''}</td>
                 <td>${formatMoney(liq.montoTotalCobrado)}</td>
                 <td>${liq.cantidadAnestesias}</td>
                 <td>
@@ -433,7 +436,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const { liquidacion, distribucion } = data;
 
             document.getElementById('detail-modal-title').textContent =
-                `Liquidación ${liquidacion.origen} — ${formatDate(liquidacion.fecha)}`;
+                `Liquidación ${liquidacion.origen} — ${formatDate(liquidacion.fecha)}` +
+                (liquidacion.nroLiquidacion ? ` — N° ${liquidacion.nroLiquidacion}` : '');
 
             // Encabezado
             const headerEl = document.getElementById('detail-header');
